@@ -47,8 +47,9 @@ public class VulcanEventManager {
             @SuppressWarnings("unchecked")
             Class<? extends VulcanEvent> eventType = (Class<? extends VulcanEvent>) params[0];
 
+            method.setAccessible(true);
             RegisteredListener regListener = new RegisteredListener(
-                    listener, method, annotation.priority(), annotation.ignoreCancelled()
+                    listener, clazz.getClassLoader(), method, annotation.priority(), annotation.ignoreCancelled()
             );
 
             listeners.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>()).add(regListener);
@@ -66,6 +67,18 @@ public class VulcanEventManager {
         log("Unregistered listener: " + listener.getClass().getSimpleName());
     }
 
+    // A plugin that disables without unregistering would keep its handlers called and its classes alive.
+    @ApiStatus.Internal
+    public void unregisterLoadedBy(ClassLoader loader) {
+        int[] removed = {0};
+        listeners.values().forEach(list -> list.removeIf(registered -> {
+            boolean owned = registered.loader == loader;
+            if (owned) removed[0]++;
+            return owned;
+        }));
+        if (removed[0] > 0) log("Released " + removed[0] + " event handler(s) of a disabled plugin");
+    }
+
     public boolean callEvent(VulcanEvent event) {
         List<RegisteredListener> eventListeners = listeners.get(event.getClass());
         if (eventListeners == null) {
@@ -79,7 +92,6 @@ public class VulcanEventManager {
             }
 
             try {
-                listener.method.setAccessible(true);
                 listener.method.invoke(listener.listener, event);
             } catch (Exception e) {
                 log("Error executing event handler: " + e.getMessage());
@@ -110,6 +122,7 @@ public class VulcanEventManager {
     @AllArgsConstructor
     private static class RegisteredListener {
         final VulcanListener listener;
+        final ClassLoader loader;
         final Method method;
         final EventPriority priority;
         final boolean ignoreCancelled;
