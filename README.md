@@ -30,15 +30,17 @@ For Fortress anticheat integration details, see the Fortress module in the
 | VulcanReplay | Rolling-buffer inspection, replay saves, markers, structured evidence, clip queries, and replay lifecycle events. |
 | Fortress | Anticheat monitoring state, flag events, punish events, logs, punishments, sessions, and alt-match data. |
 | Opaque | Per-viewer player conceal and reveal events with nametag ownership handoff, who is hidden from whom, which blocks a player is being shown a replacement for, whether a player is inside a sealed base, visibility rules that keep allies visible, per-player exemptions, and statistics. |
+| Vulcan Factions | Faction lookups by id, tag, player and chunk, members, roles, claims, grace state, base boxes (read, detect, clear), base regions (read, set with any centre and radius, refresh, clear), shield state, `/f` subcommands, and Bukkit events for base box and base region changes, claims, unclaims, disbands and grace. |
+| Vulcan Raid Timers | Raids and counter raids as live and finished raid nodes with their stats, starting and ending raids, and started, ended, breached, detected and phase changed events. |
 | VulcanClicker | Armed and clicking state for the left, right and inventory clickers, arming control, per-player CPS overrides, whitelist checks, global enable switches, per-player blocks, and arm and hold events. |
 
 ## Event Systems
 
 VulcanAPI uses two event systems depending on the module.
 
-Use Bukkit listeners for Bukkit events from VulcanEvents, VulcanStaff, VulcanEnchants, VulcanGenBlocks, and VulcanVoting.
+Use Bukkit listeners for Bukkit events from VulcanEvents, VulcanStaff, VulcanEnchants, VulcanGenBlocks, VulcanVoting, and Vulcan Factions.
 
-Use `VulcanListener` with `net.vulcandev.vulcanapi.event.EventHandler` for `VulcanEvent` based events from Fortress, VulcanTools, VulcanCrates, Opaque, and VulcanClicker.
+Use `VulcanListener` with `net.vulcandev.vulcanapi.event.EventHandler` for `VulcanEvent` based events from Fortress, VulcanTools, VulcanCrates, Opaque, VulcanClicker, and Vulcan Raid Timers.
 
 ```java
 public final class ToolListener implements net.vulcandev.vulcanapi.event.VulcanListener {
@@ -80,6 +82,49 @@ boolean watchingHidden = OpaqueAPI.isConcealed(player, target);
 
 Rules and exemptions are dropped when the plugin that registered them disables. A rule never shows a
 player that Bukkit or a vanish plugin hides.
+
+## Factions and raids
+
+Compile against `VulcanAPI.jar` with `provided` scope and add `softdepend: [VulcanLoader]`. The
+classes are in `net.vulcandev.vulcanapi.factions` and `net.vulcandev.vulcanapi.raid`. Vulcan
+Factions and Vulcan Raid Timers load through the Vulcan Loader after your plugin enables, so look
+the APIs up when you need them, not in `onEnable`. Until they are running, `isAvailable()` and
+`isEnabled()` are false and queries answer with nothing.
+
+```java
+FactionsAPI factions = FactionsAPI.getInstance();
+if (factions.isAvailable()) {
+    FactionInfo faction = factions.getPlayerFaction(player.getUniqueId());
+    Set<FactionChunk> inBox = factions.getBaseBoxChunks(faction.getId());
+    Set<FactionChunk> claimedInBox = factions.getBaseBoxChunks(faction.getId(), true);
+    factions.setBaseRegion(faction.getId(), FactionChunk.of(player.getLocation()), 3);
+    factions.registerSubCommand(plugin, new MySubCommand());
+}
+
+RaidAPI.getInstance().registerListener(new VulcanListener() {
+    @EventHandler
+    public void onBreach(RaidBreachedEvent event) {
+        String defender = event.getNode().getDefendingFactionId();
+    }
+});
+```
+
+- The base box covers every chunk inside the detected box, claimed or not. Pass `true` to keep
+  only the faction's own claims.
+- The base region is the faction's claims around its centre when it was set. Call
+  `refreshBaseRegion` to rebuild it from the same centre and radius after the claims change.
+  Regions set before the centre was recorded cannot be refreshed until they are set again.
+- `detectBaseBox` runs on the server thread and saves the box when it is found.
+- `FactionBaseRegionChangeEvent` can be cancelled. Cancelling a `COMMAND` cause turns off the
+  player `/f` base region command; staff commands report `STAFF_COMMAND`.
+- `FactionDisbandAttemptEvent` is only fired for player disbands and can be cancelled.
+  `FactionDisbandedEvent` fires once for every disband, including automatic ones.
+- `FactionsGraceChangeEvent` fires within a second of grace starting, ending or moving.
+- A raid's attacking faction never changes. Counter raids are nodes of type `COUNTER` (buffer)
+  or `SIDE_COUNTER`, with the raid they counter as their parent, and can breach as well.
+- A raid breaches the first time an explosion that breaks at least one block lands within one
+  block of the defender's base box.
+- Raid events are delivered on the server thread.
 
 ## Safe Integration
 

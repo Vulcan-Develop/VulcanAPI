@@ -1,3 +1,5 @@
+Added the Factions API in net.vulcandev.vulcanapi.factions, provided by Vulcan Factions: faction lookups by id, tag, player and chunk, members, roles, claims, grace, base boxes (read, detect, clear), base regions (read, set with any centre and radius, refresh, clear), shields, adding /f subcommands, and Bukkit events for base box and base region changes, claims, unclaims, disbands and grace. A base region change can be cancelled.
+The raid API is now provided by Vulcan Raid Timers: raids and counter raids are live and finished raid nodes with their stats, raids can be started and ended, and the started, ended, breached, detected and phase changed events fire, with the reason a raid ended.
 Corrected event handlers of a plugin that unloads without removing them staying registered and still being called.
 Fixed staff chat and admin chat errors on Paper servers: StaffChatEvent now runs as an async event when it is sent from regular chat.
 Deprecated the Machine Learning check type: its checks are now Combat ML and Building ML, and both descriptions now say what they cover.
