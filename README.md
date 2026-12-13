@@ -33,6 +33,9 @@ For Fortress anticheat integration details, see the Fortress module in the
 | Vulcan Factions | Faction lookups by id, tag, player and chunk, members, roles, claims, grace state, base boxes (read, detect, clear), base regions (read, set with any centre and radius, refresh, clear), shield state, `/f` subcommands, and Bukkit events for base box and base region changes, claims, unclaims, disbands and grace. |
 | Vulcan Raid Timers | Raids and counter raids as live and finished raid nodes with their stats, starting and ending raids, and started, ended, breached, detected and phase changed events. |
 | VulcanClicker | Armed and clicking state for the left, right and inventory clickers, arming control, per-player CPS overrides, whitelist checks, global enable switches, per-player blocks, and arm and hold events. |
+| VulcanBosses | Loaded boss ids and names, live boss snapshots (health, phase, location, top damagers), boss and minion checks, spawning and spawn items, and boss spawn, death and despawn events. |
+| VulcanNPC | Creating, finding, changing, moving and deleting NPCs, their skins, holograms, click commands and metadata, who sees them, and NPC create, delete and click events. |
+| VulcanConquest | Conquest start, end, kill and zone capture events. |
 
 ## Event Systems
 
@@ -126,6 +129,52 @@ RaidAPI.getInstance().registerListener(new VulcanListener() {
   block of the defender's base box.
 - Raid events are delivered on the server thread.
 
+## VulcanBosses
+
+`VulcanBossesAPI` reads live bosses and spawns them with the same region and enabled checks as
+`/vulcanbosses spawnboss`. Boss ids are upper case (`KRAKEN`, or a custom boss's id). Snapshots
+(`ActiveBoss`) are immutable copies taken when requested.
+
+```java
+if (net.vulcandev.vulcanapi.vulcanbosses.VulcanBossesAPI.isAvailable()) {
+    VulcanBossesAPI bosses = VulcanBossesAPI.getInstance();
+    SpawnResult result = bosses.spawnBoss("KRAKEN", location, null);
+    for (ActiveBoss boss : bosses.getActiveBosses("KRAKEN")) {
+        double percent = boss.getHealth() / boss.getMaxHealth();
+    }
+}
+```
+
+The events are Bukkit events: `BossSpawnEvent`, `BossDeathEvent` (fired before the death
+announcement and rewards; carries the damage ranking) and `BossDespawnEvent` (inactivity, command,
+clear or shutdown). None are cancellable.
+
+## VulcanNPC
+
+`VulcanNPCAPI` creates and changes NPCs. VulcanNPC loads through the Vulcan Loader, so get the
+API when you need it, not in `onEnable`. While VulcanNPC is not running, `isAvailable()` is false,
+lookups return null and changes do nothing.
+
+```java
+VulcanNPCAPI npcs = VulcanNPCAPI.getInstance();
+if (npcs.isAvailable()) {
+    NPCData npc = npcs.createNPC("Guard", location);
+    npcs.setSkin(npc.getUuid(), "Notch");
+    npcs.setMetadata(npc.getUuid(), "owner", "myplugin");
+}
+```
+
+The events are in `net.vulcandev.vulcanapi.vulcannpc.event`: `NPCCreateEvent`,
+`NPCDeleteEvent` (cancellable) and `NPCInteractEvent` (cancellable; it carries the click type).
+NPCs are packet-only, so there is no Bukkit entity: use `getNPC(entity)` or `getEntityId()`.
+
+## VulcanConquest
+
+The conquest events are in `net.vulcandev.vulcanapi.vulcanconquest.event`:
+`ConquestStartEvent`, `ConquestEndEvent` (the winner, its points and the faction leaderboard),
+`ConquestKillEvent` and `ConquestZoneCaptureEvent` (the zone, the previous and new faction, and
+the capturing players). None are cancellable.
+
 ## Safe Integration
 
 Use `softdepend: [VulcanLoader]` in `plugin.yml` and check availability before calling a module API.
@@ -167,6 +216,9 @@ VulcanAPI is compiled and distributed through the Vulcan Loader in the client pa
 - Opaque
 - Fortress
 - VulcanClicker
+- VulcanBosses
+- VulcanNPC
+- VulcanConquest
 
 ## Support
 
